@@ -47,9 +47,44 @@ dro
 # Inspect connections and latency probes without modifying OS firewall rules
 dro --dry-run
 
+# Run headless without the TUI and stream engine events to stdout
+dro --headless
+
+# Run a one-shot TCP 443 latency/jitter probe without touching OS firewall rules
+dro --probe 1.1.1.1
+
 # Display version and build metadata
 dro --version
 ```
+
+### CLI Options
+
+| Flag                          | Description                                                                  |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| `-V`, `--version`             | Print build version metadata and exit.                                       |
+| `--dry-run`                   | Monitor connections and probe nodes without modifying OS firewall rules.     |
+| `--headless`                  | Run without the interactive TUI and print engine events to stdout.           |
+| `--target <TARGET>`           | Override the target process name to monitor (default: `douyin`).             |
+| `--douyin-path <DOUYIN_PATH>` | Override the target executable path used for per-app firewall filtering.     |
+| `--config-dir <CONFIG_DIR>`   | Override the directory used for `config.json` and `state.json`.              |
+| `--max-latency <MAX_LATENCY>` | Override the maximum latency threshold in milliseconds (default: `150`).     |
+| `--cooldown <COOLDOWN>`       | Override the block cooldown duration in minutes (default: `30`).             |
+| `--probe <IP>`                | Run a one-shot TCP 443 probe against an IP without modifying firewall rules. |
+| `--no-auto-block`             | Start with automatic blocking paused.                                        |
+| `--no-ipv6`                   | Disable IPv6 monitoring and blocking.                                        |
+
+### TUI Keybindings
+
+| Key                      | Action                                                     |
+| ------------------------ | ---------------------------------------------------------- |
+| `q` / `Esc` / `Ctrl+C`   | Quit cleanly and release all session firewall rules.       |
+| `Up` / `k`, `Down` / `j` | Move selection in the CDN nodes table.                     |
+| `Space`                  | Toggle automatic blocking (`ACTIVE` / `PAUSED`).           |
+| `u`                      | Unblock the selected blocked node.                         |
+| `c`                      | Clear all active blocks and subnet quarantines.            |
+| `6`                      | Toggle IPv6 monitoring and blocking.                       |
+| `s`                      | Toggle subnet quarantine (`/24` for IPv4, `/48` for IPv6). |
+| `+` / `=` / `-`          | Increase or decrease the max latency threshold by `25ms`.  |
 
 ## Version Information
 
