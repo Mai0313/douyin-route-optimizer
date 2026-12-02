@@ -41,18 +41,62 @@ uv tool install routeopt
 ## Usage
 
 ```bash
-# Run with the interactive TUI (requires Administrator on Windows or sudo on macOS for live blocking)
+# Run with the mouse-driven Compact TUI (requires Administrator on Windows or sudo on macOS for live blocking)
 routeopt --target douyin
 
 # Inspect connections and latency probes without modifying OS firewall rules
 routeopt --target douyin --dry-run
 
 # Monitor multiple targets and ports
-routeopt --target douyin --port 443 --port 8443
+routeopt --target douyin --target bilibili --port 443 --port 8443
+
+# Run headless without the TUI and stream engine events to stdout
+routeopt --target douyin --headless
+
+# Run a one-shot TCP latency/jitter probe without touching OS firewall rules
+routeopt --probe 1.1.1.1
+routeopt --probe 1.1.1.1:8443
 
 # Display version and build metadata
 routeopt --version
 ```
+
+### CLI Options
+
+| Flag                       | Description                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `-V`, `--version`          | Print build version metadata and exit.                                                                      |
+| `--dry-run`                | Monitor connections and probe nodes without modifying OS firewall rules.                                    |
+| `--headless`               | Run without the interactive TUI and stream engine events to stdout.                                         |
+| `-t`, `--target <NAME>`    | Target process name to monitor (repeatable; overrides `targets` in `config.json`).                          |
+| `--app-path <TARGET=PATH>` | Explicit executable path override for per-app firewall filtering (repeatable).                              |
+| `-p`, `--port <PORT>`      | Remote TCP port to monitor (repeatable; defaults to `443`).                                                 |
+| `--config-dir <DIR>`       | Override the directory used for `config.json` (preferences only; no block carryover).                       |
+| `--max-latency <MS>`       | Override the maximum latency threshold in milliseconds (default: `150`).                                    |
+| `--max-jitter <MS>`        | Override the maximum jitter threshold in milliseconds (default: `100`).                                     |
+| `--cooldown <MIN>`         | Override the session block cooldown duration in minutes (default: `30`).                                    |
+| `--probe <IP[:PORT]>`      | Run a one-shot TCP probe against `IP` (default port `443`) or `IP:PORT` without touching OS firewall rules. |
+| `--no-auto-block`          | Start with automatic blocking paused.                                                                       |
+| `--no-ipv6`                | Disable IPv6 monitoring and blocking.                                                                       |
+
+### TUI Mouse & Keybindings
+
+The Compact TUI supports full mouse interaction across all four tabs (`Monitor`, `Subnets`, `Events`, `Settings`) as well as keyboard shortcuts:
+
+| Control                       | Action                                                                                                         |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Mouse Click                   | Switch tabs, select rows, sort columns, toggle filters/settings, and click Inspector or Subnet action buttons. |
+| Mouse Wheel                   | Scroll the active Nodes table, Subnets list, or Events log.                                                    |
+| `1`-`4` / `Tab` / `Shift+Tab` | Switch between `Monitor`, `Subnets`, `Events`, and `Settings` tabs.                                            |
+| `Up` / `k`, `Down` / `j`      | Move selection or scroll in the active view.                                                                   |
+| `Space`                       | Toggle automatic blocking (`ACTIVE` / `PAUSED`).                                                               |
+| `u` / `b` / `r`               | Unblock / manually block / re-probe the selected node (or release/quarantine on `Subnets`).                    |
+| `c`                           | Clear all active session firewall rules and cooldowns.                                                         |
+| `6` / `s`                     | Toggle IPv6 monitoring / toggle subnet quarantine (`/24` IPv4, `/48` IPv6).                                    |
+| `+` / `=` / `-`               | Increase or decrease the max latency threshold by `25ms`.                                                      |
+| `a` / `p`                     | Add a custom target process name or custom TCP port on the `Settings` tab.                                     |
+| `?` / `Esc`                   | Open or close the Help modal; `Esc` closes modals/inputs and never quits.                                      |
+| `q` / `Ctrl+C`                | Quit cleanly and immediately release every firewall rule created by the session.                               |
 
 ## Version Information
 
