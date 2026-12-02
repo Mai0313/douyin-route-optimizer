@@ -17,7 +17,7 @@ pub enum IpFamily {
 impl IpFamily {
     /// Returns the address family of an [`IpAddr`].
     pub fn from_ip(ip: IpAddr) -> Self {
-        match ip {
+        match ip.to_canonical() {
             IpAddr::V4(_) => Self::V4,
             IpAddr::V6(_) => Self::V6,
         }
@@ -247,7 +247,7 @@ fn is_public_ipv6(v6: Ipv6Addr) -> bool {
 
 /// Returns the canonical subnet CIDR prefix for `ip`: `/24` for IPv4 and `/48` for IPv6.
 pub fn subnet_prefix(ip: IpAddr) -> String {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(v4) => {
             let [a, b, c, _] = v4.octets();
             format!("{a}.{b}.{c}.0/24")
@@ -358,6 +358,13 @@ mod tests {
                 subnet_prefix("2408:8000:1234:abcd::55".parse().unwrap()),
                 "2408:8000:1234::/48"
             );
+        }
+
+        #[test]
+        fn canonicalizes_ipv4_mapped_ipv6_for_family_and_subnet() {
+            let mapped: IpAddr = "::ffff:1.2.3.4".parse().unwrap();
+            assert_eq!(IpFamily::from_ip(mapped), IpFamily::V4);
+            assert_eq!(subnet_prefix(mapped), "1.2.3.0/24");
         }
     }
 
