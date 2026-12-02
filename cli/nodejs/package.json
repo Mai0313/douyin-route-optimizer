@@ -1,0 +1,49 @@
+{
+  "name": "douyin-route-optimizer",
+  "version": "0.1.0",
+  "description": "Cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking",
+  "author": "Wei Lee <mai@mai0313.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/Mai0313/douyin-route-optimizer",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mai0313/douyin-route-optimizer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Mai0313/douyin-route-optimizer/issues"
+  },
+  "keywords": [
+    "cli",
+    "tui",
+    "douyin",
+    "cdn",
+    "network",
+    "route-optimizer",
+    "firewall",
+    "latency",
+    "rust"
+  ],
+  "bin": {
+    "dro": "bin/start.js",
+    "douyin-route-optimizer": "bin/start.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
+  "files": [
+    "bin/",
+    "binaries/",
+    "README.md",
+    "README.zh-CN.md",
+    "README.zh-TW.md"
+  ]
+}

@@ -1,0 +1,56 @@
+[package]
+name = "douyin-route-optimizer"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.95"
+authors = ["Wei Lee <mai@mai0313.com>"]
+description = "Cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking"
+license = "MIT"
+readme = "README.md"
+homepage = "https://github.com/Mai0313/douyin-route-optimizer"
+repository = "https://github.com/Mai0313/douyin-route-optimizer"
+keywords = ["douyin", "cdn", "network", "tui", "firewall"]
+categories = ["command-line-utilities", "network-programming"]
+
+[lib]
+name = "douyin_route_optimizer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dro"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4", features = ["derive"] }
+crossterm = "0.29"
+ctrlc = "3"
+dirs = "6"
+ratatui = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_WindowsFilteringPlatform",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_System_Console",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Rpc",
+    "Win32_System_Threading",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+signal-hook = "0.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

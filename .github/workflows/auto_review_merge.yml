@@ -1,0 +1,67 @@
+# This workflow uses actions that are not certified by GitHub.
+# They are provided by a third-party and are governed by
+# separate terms of service, privacy policy, and support
+# documentation.
+name: Dependabot Auto Merge
+
+on:
+  pull_request:
+
+permissions: write-all
+
+jobs:
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Dependency Review
+        uses: actions/dependency-review-action@v5.0.1
+
+  dependabot-auto-merge:
+    name: Dependabot Auto Merge
+    needs: dependency-review
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Approve PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr review --approve "${{ github.event.pull_request.html_url }}"
+
+      # No check is required, so `gh pr merge --auto` would merge before CI finishes; wait for this PR's own checks instead.
+      - name: Wait for the other checks
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          while :; do
+            sleep 30
+            buckets=$(gh pr checks "${{ github.event.pull_request.html_url }}" --json bucket,workflow \
+              --jq '[.[] | select(.workflow != "${{ github.workflow }}") | .bucket] | join(" ")' || true)
+            case " $buckets " in
+              *" fail "* | *" cancel "*) echo "::error::A check failed, so the PR is left open." && exit 1 ;;
+              "  " | *" pending "*) ;;
+              *) break ;;
+            esac
+          done
+
+      - name: Merge Dependabot PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge --squash --delete-branch --match-head-commit "${{ github.event.pull_request.head.sha }}" "${{ github.event.pull_request.html_url }}"
