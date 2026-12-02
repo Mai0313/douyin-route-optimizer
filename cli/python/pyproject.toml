@@ -1,7 +1,7 @@
 [project]
-name = "douyin-route-optimizer"
+name = "routeopt"
 version = "0.1.0"
-description = "Cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking"
+description = "Cross-platform CDN route optimizer with a mouse-driven TUI and dynamic OS firewall blocking"
 authors = [
     { name = "Wei Lee", email = "mai@mai0313.com" }
 ]
@@ -9,7 +9,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.8"
 dependencies = []
-keywords = ["cli", "tui", "douyin", "cdn", "network", "route-optimizer", "firewall", "latency", "rust"]
+keywords = ["cli", "tui", "cdn", "network", "route-optimizer", "firewall", "latency", "rust"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: End Users/Desktop",
@@ -26,13 +26,12 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Mai0313/douyin-route-optimizer"
-Repository = "https://github.com/Mai0313/douyin-route-optimizer"
-"Bug Tracker" = "https://github.com/Mai0313/douyin-route-optimizer/issues"
+Homepage = "https://github.com/Mai0313/routeopt"
+Repository = "https://github.com/Mai0313/routeopt"
+"Bug Tracker" = "https://github.com/Mai0313/routeopt/issues"
 
 [project.scripts]
-dro = "douyin_route_optimizer:main"
-douyin-route-optimizer = "douyin_route_optimizer:main"
+routeopt = "routeopt:main"
 
 [build-system]
 requires = ["uv_build>=0.8.18,<0.9.0"]

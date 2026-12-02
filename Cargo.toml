@@ -1,30 +1,30 @@
 [package]
-name = "douyin-route-optimizer"
+name = "routeopt"
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Wei Lee <mai@mai0313.com>"]
-description = "Cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking"
+description = "Cross-platform CDN route optimizer with a mouse-driven TUI and dynamic OS firewall blocking"
 license = "MIT"
 readme = "README.md"
-homepage = "https://github.com/Mai0313/douyin-route-optimizer"
-repository = "https://github.com/Mai0313/douyin-route-optimizer"
-keywords = ["douyin", "cdn", "network", "tui", "firewall"]
+homepage = "https://github.com/Mai0313/routeopt"
+repository = "https://github.com/Mai0313/routeopt"
+keywords = ["cdn", "network", "route-optimizer", "tui", "firewall"]
 categories = ["command-line-utilities", "network-programming"]
 
 [lib]
-name = "douyin_route_optimizer"
+name = "routeopt"
 path = "src/lib.rs"
 
 [[bin]]
-name = "dro"
+name = "routeopt"
 path = "src/main.rs"
 
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
 crossterm = "0.29"
-ctrlc = "3"
+ctrlc = { version = "3", features = ["termination"] }
 dirs = "6"
 ratatui = "0.30"
 serde = { version = "1", features = ["derive"] }
@@ -48,7 +48,6 @@ windows = { version = "0.61", features = [
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
-signal-hook = "0.4"
 
 [profile.release]
 lto = "thin"

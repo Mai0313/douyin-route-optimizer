@@ -1,7 +1,7 @@
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
-use crate::model::{ActiveConnection, PlatformInfo};
+use crate::core::model::{ActiveConnection, PlatformInfo};
 use crate::platform::unsupported::{DryRunBlocker, NoopProcessHelper};
 use crate::platform::{
     BlockerCapabilities, ConnectionMonitor, PlatformBackend, PlatformError, ProcessHelper,
@@ -25,7 +25,13 @@ impl ConnectionMonitor for MacOsMonitor {
         Ok(override_path.map(Path::to_path_buf))
     }
 
-    fn list_tcp_connections(&self, _pids: &[u32]) -> Result<Vec<ActiveConnection>, PlatformError> {
+    fn list_tcp_connections(
+        &self,
+        _target_name: &str,
+        _pids: &[u32],
+        _app_path: Option<&Path>,
+        _ports: &[u16],
+    ) -> Result<Vec<ActiveConnection>, PlatformError> {
         Ok(Vec::new())
     }
 }
@@ -41,30 +47,50 @@ impl RouteBlocker for MacOsBlocker {
         Ok(self.capabilities())
     }
 
-    fn initialize(&mut self, _app_path: Option<&Path>) -> Result<(), PlatformError> {
+    fn initialize(&mut self, _ports: &[u16]) -> Result<(), PlatformError> {
         self.initialized = false;
         Err(PlatformError::Unsupported(
             "macOS pf blocker is not implemented yet".to_string(),
         ))
     }
 
-    fn block_ip(&mut self, _ip: IpAddr) -> Result<(), PlatformError> {
+    fn block_ip(
+        &mut self,
+        _app_path: Option<&Path>,
+        _ip: IpAddr,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(
             "macOS pf blocker is not implemented yet".to_string(),
         ))
     }
 
-    fn unblock_ip(&mut self, _ip: IpAddr) -> Result<(), PlatformError> {
+    fn unblock_ip(
+        &mut self,
+        _app_path: Option<&Path>,
+        _ip: IpAddr,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Ok(())
     }
 
-    fn block_subnet(&mut self, _subnet: &str) -> Result<(), PlatformError> {
+    fn block_subnet(
+        &mut self,
+        _app_path: Option<&Path>,
+        _subnet: &str,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(
             "macOS pf blocker is not implemented yet".to_string(),
         ))
     }
 
-    fn unblock_subnet(&mut self, _subnet: &str) -> Result<(), PlatformError> {
+    fn unblock_subnet(
+        &mut self,
+        _app_path: Option<&Path>,
+        _subnet: &str,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Ok(())
     }
 
@@ -109,7 +135,7 @@ impl ProcessHelper for MacOsProcessHelper {
 }
 
 /// Creates the macOS [`PlatformBackend`].
-pub fn create_backend(target_process: &str, dry_run: bool) -> PlatformBackend {
+pub fn create_backend(dry_run: bool) -> PlatformBackend {
     let blocker: Box<dyn RouteBlocker> = if dry_run {
         Box::new(DryRunBlocker::default())
     } else {
@@ -131,7 +157,6 @@ pub fn create_backend(target_process: &str, dry_run: bool) -> PlatformBackend {
             is_elevated: caps.is_elevated,
             per_app_blocking: caps.per_app_blocking,
             supports_ipv6: caps.supports_ipv6,
-            target_process: target_process.to_string(),
         },
     }
 }

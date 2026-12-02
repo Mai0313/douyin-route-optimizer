@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 
-use crate::model::{ActiveConnection, PlatformInfo, parse_subnet_prefix};
+use crate::core::model::{ActiveConnection, PlatformInfo, parse_subnet_prefix};
 use crate::platform::{
     BlockerCapabilities, ConnectionMonitor, PlatformBackend, PlatformError, ProcessHelper,
     RouteBlocker,
@@ -25,7 +25,13 @@ impl ConnectionMonitor for UnsupportedMonitor {
         Ok(override_path.map(Path::to_path_buf))
     }
 
-    fn list_tcp_connections(&self, _pids: &[u32]) -> Result<Vec<ActiveConnection>, PlatformError> {
+    fn list_tcp_connections(
+        &self,
+        _target_name: &str,
+        _pids: &[u32],
+        _app_path: Option<&Path>,
+        _ports: &[u16],
+    ) -> Result<Vec<ActiveConnection>, PlatformError> {
         Ok(Vec::new())
     }
 }
@@ -39,32 +45,52 @@ impl RouteBlocker for UnsupportedBlocker {
         Ok(self.capabilities())
     }
 
-    fn initialize(&mut self, _app_path: Option<&Path>) -> Result<(), PlatformError> {
+    fn initialize(&mut self, _ports: &[u16]) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(format!(
             "live firewall blocking is not supported on {}",
             std::env::consts::OS
         )))
     }
 
-    fn block_ip(&mut self, _ip: IpAddr) -> Result<(), PlatformError> {
+    fn block_ip(
+        &mut self,
+        _app_path: Option<&Path>,
+        _ip: IpAddr,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(format!(
             "block_ip is not supported on {}",
             std::env::consts::OS
         )))
     }
 
-    fn unblock_ip(&mut self, _ip: IpAddr) -> Result<(), PlatformError> {
+    fn unblock_ip(
+        &mut self,
+        _app_path: Option<&Path>,
+        _ip: IpAddr,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Ok(())
     }
 
-    fn block_subnet(&mut self, _subnet: &str) -> Result<(), PlatformError> {
+    fn block_subnet(
+        &mut self,
+        _app_path: Option<&Path>,
+        _subnet: &str,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(format!(
             "block_subnet is not supported on {}",
             std::env::consts::OS
         )))
     }
 
-    fn unblock_subnet(&mut self, _subnet: &str) -> Result<(), PlatformError> {
+    fn unblock_subnet(
+        &mut self,
+        _app_path: Option<&Path>,
+        _subnet: &str,
+        _port: u16,
+    ) -> Result<(), PlatformError> {
         Ok(())
     }
 
@@ -97,19 +123,25 @@ impl Drop for UnsupportedBlocker {
 #[derive(Debug, Default)]
 pub struct DryRunBlocker {
     initialized: bool,
-    blocked_ips: HashSet<IpAddr>,
-    blocked_subnets: HashSet<String>,
+    ports: Vec<u16>,
+    blocked_ips: HashSet<(Option<PathBuf>, IpAddr, u16)>,
+    blocked_subnets: HashSet<(Option<PathBuf>, String, u16)>,
 }
 
 impl DryRunBlocker {
-    /// Returns the currently blocked IPs tracked in memory.
-    pub fn blocked_ips(&self) -> &HashSet<IpAddr> {
+    /// Returns the currently blocked `(app_path, ip, port)` tuples tracked in memory.
+    pub fn blocked_ips(&self) -> &HashSet<(Option<PathBuf>, IpAddr, u16)> {
         &self.blocked_ips
     }
 
-    /// Returns the currently blocked CIDR subnets tracked in memory.
-    pub fn blocked_subnets(&self) -> &HashSet<String> {
+    /// Returns the currently blocked `(app_path, subnet, port)` tuples tracked in memory.
+    pub fn blocked_subnets(&self) -> &HashSet<(Option<PathBuf>, String, u16)> {
         &self.blocked_subnets
+    }
+
+    /// Returns the ports registered via [`RouteBlocker::initialize`].
+    pub fn initialized_ports(&self) -> &[u16] {
+        &self.ports
     }
 }
 
@@ -118,33 +150,58 @@ impl RouteBlocker for DryRunBlocker {
         Ok(self.capabilities())
     }
 
-    fn initialize(&mut self, _app_path: Option<&Path>) -> Result<(), PlatformError> {
+    fn initialize(&mut self, ports: &[u16]) -> Result<(), PlatformError> {
+        self.ports = ports.to_vec();
         self.initialized = true;
         Ok(())
     }
 
-    fn block_ip(&mut self, ip: IpAddr) -> Result<(), PlatformError> {
-        self.blocked_ips.insert(ip);
+    fn block_ip(
+        &mut self,
+        app_path: Option<&Path>,
+        ip: IpAddr,
+        port: u16,
+    ) -> Result<(), PlatformError> {
+        self.blocked_ips
+            .insert((app_path.map(Path::to_path_buf), ip.to_canonical(), port));
         Ok(())
     }
 
-    fn unblock_ip(&mut self, ip: IpAddr) -> Result<(), PlatformError> {
-        self.blocked_ips.remove(&ip);
+    fn unblock_ip(
+        &mut self,
+        app_path: Option<&Path>,
+        ip: IpAddr,
+        port: u16,
+    ) -> Result<(), PlatformError> {
+        self.blocked_ips
+            .remove(&(app_path.map(Path::to_path_buf), ip.to_canonical(), port));
         Ok(())
     }
 
-    fn block_subnet(&mut self, subnet: &str) -> Result<(), PlatformError> {
+    fn block_subnet(
+        &mut self,
+        app_path: Option<&Path>,
+        subnet: &str,
+        port: u16,
+    ) -> Result<(), PlatformError> {
         if parse_subnet_prefix(subnet).is_none() {
             return Err(PlatformError::InvalidInput(format!(
                 "invalid CIDR subnet: {subnet}"
             )));
         }
-        self.blocked_subnets.insert(subnet.to_string());
+        self.blocked_subnets
+            .insert((app_path.map(Path::to_path_buf), subnet.to_string(), port));
         Ok(())
     }
 
-    fn unblock_subnet(&mut self, subnet: &str) -> Result<(), PlatformError> {
-        self.blocked_subnets.remove(subnet);
+    fn unblock_subnet(
+        &mut self,
+        app_path: Option<&Path>,
+        subnet: &str,
+        port: u16,
+    ) -> Result<(), PlatformError> {
+        self.blocked_subnets
+            .remove(&(app_path.map(Path::to_path_buf), subnet.to_string(), port));
         Ok(())
     }
 
@@ -156,6 +213,7 @@ impl RouteBlocker for DryRunBlocker {
 
     fn shutdown(&mut self) -> Result<(), PlatformError> {
         self.clear_all()?;
+        self.ports.clear();
         self.initialized = false;
         Ok(())
     }
@@ -192,7 +250,7 @@ impl ProcessHelper for NoopProcessHelper {
 }
 
 /// Creates a fallback [`PlatformBackend`] for unsupported operating systems.
-pub fn create_backend(target_process: &str, dry_run: bool) -> PlatformBackend {
+pub fn create_backend(dry_run: bool) -> PlatformBackend {
     let blocker: Box<dyn RouteBlocker> = if dry_run {
         Box::new(DryRunBlocker::default())
     } else {
@@ -209,7 +267,6 @@ pub fn create_backend(target_process: &str, dry_run: bool) -> PlatformBackend {
             is_elevated: caps.is_elevated,
             per_app_blocking: caps.per_app_blocking,
             supports_ipv6: caps.supports_ipv6,
-            target_process: target_process.to_string(),
         },
     }
 }
@@ -224,25 +281,38 @@ mod tests {
         #[test]
         fn tracks_and_clears_ip_and_subnet_blocks() {
             let mut blocker = DryRunBlocker::default();
-            blocker.initialize(None).unwrap();
+            blocker.initialize(&[443, 8443]).unwrap();
+            assert_eq!(blocker.initialized_ports(), &[443, 8443]);
 
+            let app = PathBuf::from("/usr/bin/demo");
             let ip: IpAddr = "1.1.1.1".parse().unwrap();
-            blocker.block_ip(ip).unwrap();
-            blocker.block_subnet("1.1.1.0/24").unwrap();
-            assert!(blocker.blocked_ips().contains(&ip));
-            assert!(blocker.blocked_subnets().contains("1.1.1.0/24"));
+            blocker.block_ip(Some(&app), ip, 443).unwrap();
+            blocker
+                .block_subnet(Some(&app), "1.1.1.0/24", 8443)
+                .unwrap();
+            assert!(
+                blocker
+                    .blocked_ips()
+                    .contains(&(Some(app.clone()), ip, 443))
+            );
+            assert!(blocker.blocked_subnets().contains(&(
+                Some(app.clone()),
+                "1.1.1.0/24".to_string(),
+                8443
+            )));
 
-            blocker.unblock_ip(ip).unwrap();
-            assert!(!blocker.blocked_ips().contains(&ip));
+            blocker.unblock_ip(Some(&app), ip, 443).unwrap();
+            assert!(!blocker.blocked_ips().contains(&(Some(app), ip, 443)));
 
             blocker.shutdown().unwrap();
             assert!(blocker.blocked_subnets().is_empty());
+            assert!(blocker.initialized_ports().is_empty());
         }
 
         #[test]
         fn rejects_invalid_subnet() {
             let mut blocker = DryRunBlocker::default();
-            let err = blocker.block_subnet("not-a-cidr").unwrap_err();
+            let err = blocker.block_subnet(None, "not-a-cidr", 443).unwrap_err();
             assert!(matches!(err, PlatformError::InvalidInput(_)));
         }
     }

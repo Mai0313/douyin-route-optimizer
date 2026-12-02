@@ -65,7 +65,7 @@ jobs:
 
       - name: Cargo build (release)
         run: |
-          cargo build --target ${{ matrix.target }} --release --locked --bin dro
+          cargo build --target ${{ matrix.target }} --release --locked --bin routeopt
 
       - name: Stage Artifact
         shell: bash
@@ -74,7 +74,7 @@ jobs:
           dest="dist/${{ matrix.target }}"
           mkdir -p "$dest"
           bin_dir="target/${{ matrix.target }}/release"
-          bin="dro"
+          bin="routeopt"
           if [[ "${{ matrix.runner }}" == windows* ]]; then
             bin="${bin}.exe"
           fi
@@ -88,7 +88,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $dest = "dist/${{ matrix.target }}"
           $version = "${env:GITHUB_REF_NAME}".Substring(1)
-          $bin = "dro.exe"
+          $bin = "routeopt.exe"
           $zip = "${{ github.event.repository.name }}-v$version-${{ matrix.friendly_id }}.zip"
           Compress-Archive -Path "$dest\$bin" -DestinationPath "$dest\$zip" -Force
           # Everything left in $dest gets uploaded and lands on the release, and
@@ -103,7 +103,7 @@ jobs:
           set -euo pipefail
           dest="dist/${{ matrix.target }}"
           version="${GITHUB_REF_NAME#v}"
-          bin="dro"
+          bin="routeopt"
           archive="${{ github.event.repository.name }}-v${version}-${{ matrix.friendly_id }}.tar.gz"
           tar -C "$dest" -czf "$dest/${archive}" "${bin}" "${bin}.exe" 2>/dev/null || \
           tar -C "$dest" -czf "$dest/${archive}" "${bin}"
@@ -206,8 +206,6 @@ jobs:
       matrix:
         include:
           - name: "${{ github.event.repository.name }}"
-            scope: "@mai0313"
-          - name: dro
             scope: "@mai0313"
           - name: "${{ github.event.repository.name }}"
             scope: ""
@@ -359,11 +357,11 @@ jobs:
       - name: Download and extract build artifacts
         uses: actions/download-artifact@v8
         with:
-          path: cli/python/src/douyin_route_optimizer/binaries/temp
+          path: cli/python/src/routeopt/binaries/temp
           merge-multiple: true
 
       - name: Extract binaries from archives
-        working-directory: cli/python/src/douyin_route_optimizer/binaries/temp
+        working-directory: cli/python/src/routeopt/binaries/temp
         run: |
           for archive in *; do
             platform=$(echo "$archive" | sed -E 's/^${{ github.event.repository.name }}-v[0-9]+\.[0-9]+\.[0-9]+-//')
@@ -381,8 +379,8 @@ jobs:
 
       - name: Cleanup and verify
         run: |
-          rm -rf cli/python/src/douyin_route_optimizer/binaries/temp
-          echo "Extracted binaries:" && ls -lhR cli/python/src/douyin_route_optimizer/binaries/
+          rm -rf cli/python/src/routeopt/binaries/temp
+          echo "Extracted binaries:" && ls -lhR cli/python/src/routeopt/binaries/
 
       - name: Update pyproject.toml version
         working-directory: cli/python

@@ -1,21 +1,20 @@
 {
-  "name": "douyin-route-optimizer",
+  "name": "routeopt",
   "version": "0.1.0",
-  "description": "Cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking",
+  "description": "Cross-platform CDN route optimizer with a mouse-driven TUI and dynamic OS firewall blocking",
   "author": "Wei Lee <mai@mai0313.com>",
   "license": "MIT",
-  "homepage": "https://github.com/Mai0313/douyin-route-optimizer",
+  "homepage": "https://github.com/Mai0313/routeopt",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Mai0313/douyin-route-optimizer.git"
+    "url": "git+https://github.com/Mai0313/routeopt.git"
   },
   "bugs": {
-    "url": "https://github.com/Mai0313/douyin-route-optimizer/issues"
+    "url": "https://github.com/Mai0313/routeopt/issues"
   },
   "keywords": [
     "cli",
     "tui",
-    "douyin",
     "cdn",
     "network",
     "route-optimizer",
@@ -24,8 +23,7 @@
     "rust"
   ],
   "bin": {
-    "dro": "bin/start.js",
-    "douyin-route-optimizer": "bin/start.js"
+    "routeopt": "bin/start.js"
   },
   "engines": {
     "node": ">=18.0.0"

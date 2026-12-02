@@ -1,7 +1,8 @@
 use std::net::IpAddr;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
-use crate::model::ProbeMetrics;
+use crate::core::model::ProbeMetrics;
 
 /// Parameters controlling active TCP endpoint latency probes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +34,17 @@ pub fn compute_metrics(samples_ms: &[f64], total: usize) -> ProbeMetrics {
 
 /// Probes a remote TCP endpoint `config.count` times and returns aggregated metrics.
 pub fn probe_tcp_endpoint(ip: IpAddr, port: u16, config: &ProbeConfig) -> ProbeMetrics {
-    let _ = (ip, port);
+    let cancel = AtomicBool::new(false);
+    probe_tcp_endpoint_cancellable(ip, port, config, &cancel)
+}
+
+/// Probes a remote TCP endpoint `config.count` times while honoring `cancel`.
+pub fn probe_tcp_endpoint_cancellable(
+    ip: IpAddr,
+    port: u16,
+    config: &ProbeConfig,
+    cancel: &AtomicBool,
+) -> ProbeMetrics {
+    let _ = (ip, port, cancel);
     compute_metrics(&[], config.count)
 }

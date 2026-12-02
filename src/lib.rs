@@ -1,25 +1,26 @@
-pub mod config;
-pub mod engine;
-pub mod model;
+pub mod cli;
+pub mod core;
 pub mod platform;
-pub mod probe;
 pub mod tui;
 
-pub use config::{
-    AppConfig, ConfigError, PersistedState, default_config_dir, load_config, load_state,
-    save_config, save_state,
+pub use crate::core::config::{
+    AppConfig, ConfigError, default_config_dir, load_config, save_config,
 };
-pub use engine::{EngineError, EngineHandle, EngineOptions, spawn_engine};
-pub use model::{
+pub use crate::core::engine::{
+    EngineError, EngineHandle, EngineOptions, spawn_engine, spawn_engine_with_prober,
+};
+pub use crate::core::model::{
     ActiveConnection, EngineCommand, EngineEvent, EngineSnapshot, EventLevel, IpFamily, NodeRecord,
-    NodeStatus, PlatformInfo, ProbeMetrics, SubnetRecord, is_public_ip, parse_subnet_prefix,
-    subnet_prefix,
+    NodeStatus, PlatformInfo, ProbeMetrics, SubnetRecord, TargetInfo, is_public_ip,
+    parse_subnet_prefix, subnet_prefix,
 };
-pub use platform::{
+pub use crate::core::probe::{
+    ProbeConfig, compute_metrics, probe_tcp_endpoint, probe_tcp_endpoint_cancellable,
+};
+pub use crate::platform::{
     BlockerCapabilities, ConnectionMonitor, PlatformBackend, PlatformError, ProcessHelper,
     RouteBlocker, create_platform,
 };
-pub use probe::{ProbeConfig, compute_metrics, probe_tcp_endpoint};
 
 /// Returns the build version string including git metadata.
 pub fn version() -> &'static str {

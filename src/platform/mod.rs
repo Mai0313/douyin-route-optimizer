@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::model::{ActiveConnection, PlatformInfo};
+use crate::core::model::{ActiveConnection, PlatformInfo};
 
 /// Errors produced by OS-specific monitoring, firewall, or process operations.
 #[derive(Debug, Error)]
@@ -51,8 +51,14 @@ pub trait ConnectionMonitor: Send {
         override_path: Option<&Path>,
     ) -> Result<Option<PathBuf>, PlatformError>;
 
-    /// Lists active TCP connections belonging to the specified `pids`.
-    fn list_tcp_connections(&self, pids: &[u32]) -> Result<Vec<ActiveConnection>, PlatformError>;
+    /// Lists active TCP connections belonging to `pids` on the specified `ports`.
+    fn list_tcp_connections(
+        &self,
+        target_name: &str,
+        pids: &[u32],
+        app_path: Option<&Path>,
+        ports: &[u16],
+    ) -> Result<Vec<ActiveConnection>, PlatformError>;
 }
 
 /// Dynamic OS firewall blocker scoped to the current foreground session.
@@ -63,22 +69,40 @@ pub trait RouteBlocker: Send {
     /// Checks backend availability and elevation status without mutating OS firewall state.
     fn probe(&self) -> Result<BlockerCapabilities, PlatformError>;
 
-    /// Initializes the dynamic firewall session or anchor.
-    ///
-    /// On Windows, `app_path` scopes WFP filters to the target executable when known.
-    fn initialize(&mut self, app_path: Option<&Path>) -> Result<(), PlatformError>;
+    /// Initializes the dynamic firewall session or anchor for the configured `ports`.
+    fn initialize(&mut self, ports: &[u16]) -> Result<(), PlatformError>;
 
-    /// Blocks outbound traffic to a single remote IP address.
-    fn block_ip(&mut self, ip: IpAddr) -> Result<(), PlatformError>;
+    /// Blocks outbound traffic to a single remote IP address and port, optionally scoped to `app_path`.
+    fn block_ip(
+        &mut self,
+        app_path: Option<&Path>,
+        ip: IpAddr,
+        port: u16,
+    ) -> Result<(), PlatformError>;
 
     /// Removes a previously added IP block rule.
-    fn unblock_ip(&mut self, ip: IpAddr) -> Result<(), PlatformError>;
+    fn unblock_ip(
+        &mut self,
+        app_path: Option<&Path>,
+        ip: IpAddr,
+        port: u16,
+    ) -> Result<(), PlatformError>;
 
-    /// Blocks outbound traffic to a CIDR subnet prefix (for example `1.2.3.0/24` or `2408:8000:1234::/48`).
-    fn block_subnet(&mut self, subnet: &str) -> Result<(), PlatformError>;
+    /// Blocks outbound traffic to a CIDR subnet prefix and port, optionally scoped to `app_path`.
+    fn block_subnet(
+        &mut self,
+        app_path: Option<&Path>,
+        subnet: &str,
+        port: u16,
+    ) -> Result<(), PlatformError>;
 
     /// Removes a previously added subnet block rule.
-    fn unblock_subnet(&mut self, subnet: &str) -> Result<(), PlatformError>;
+    fn unblock_subnet(
+        &mut self,
+        app_path: Option<&Path>,
+        subnet: &str,
+        port: u16,
+    ) -> Result<(), PlatformError>;
 
     /// Clears all IP and subnet rules created during this session.
     fn clear_all(&mut self) -> Result<(), PlatformError>;
@@ -121,17 +145,17 @@ impl Drop for PlatformBackend {
 ///
 /// When `dry_run` is `true`, live OS connection monitoring stays active while firewall
 /// mutations and process restarts use in-memory/no-op implementations.
-pub fn create_platform(target_process: &str, dry_run: bool) -> PlatformBackend {
+pub fn create_platform(dry_run: bool) -> PlatformBackend {
     #[cfg(windows)]
     {
-        windows::create_backend(target_process, dry_run)
+        windows::create_backend(dry_run)
     }
     #[cfg(target_os = "macos")]
     {
-        macos::create_backend(target_process, dry_run)
+        macos::create_backend(dry_run)
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        unsupported::create_backend(target_process, dry_run)
+        unsupported::create_backend(dry_run)
     }
 }

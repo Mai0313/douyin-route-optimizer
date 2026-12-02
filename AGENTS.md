@@ -1,19 +1,22 @@
-# Douyin Route Optimizer Agent Instructions
+# Route Optimizer (`routeopt`) Agent Instructions
 
-This repository implements `douyin-route-optimizer` (library crate `douyin_route_optimizer`, CLI binary `dro`), a cross-platform Douyin CDN route optimizer with a lightweight TUI and dynamic OS firewall blocking.
+This repository implements `routeopt` (Route Optimizer; Cargo package, library crate, and CLI binary `routeopt`), a generic, multi-target, multi-port cross-platform CDN route optimizer with a mouse-driven TUI and dynamic OS firewall blocking.
 
 ## Architecture Boundaries
 
-- Keep the core library (`src/model.rs`, `src/config.rs`, `src/probe.rs`, `src/engine.rs`, `src/platform/`) strictly headless with no dependency on `src/tui/`, `ratatui`, or `crossterm`. Future GUI frontends must be able to depend on the headless library API without terminal coupling.
-- Keep UI rendering and keyboard interaction isolated under `src/tui/`, and keep `src/main.rs` as a thin CLI entry point that wires configuration, signal handlers, engine lifecycle, and UI or headless execution.
-- Keep OS-specific APIs isolated behind the traits in `src/platform/mod.rs` (`ConnectionMonitor`, `RouteBlocker`, `ProcessHelper`), with `src/platform/windows.rs`, `src/platform/macos.rs`, and `src/platform/unsupported.rs` cleanly separated so Linux CI and Docker builds succeed without OS-specific crates.
+- `src/core/` (`mod.rs`, `model.rs`, `config.rs`, `probe.rs`, `engine.rs`) and `src/platform/` (`mod.rs`, `windows.rs`, `macos.rs`, `unsupported.rs`) are strictly headless. They must have zero imports from `src/tui/`, `src/cli/`, `ratatui`, or `crossterm` so future GUI frontends can depend on the headless library API without terminal coupling.
+- `src/tui/` (`mod.rs`, `theme.rs`, `layout.rs`, `hit.rs`) isolates terminal rendering, palette theming, layout, and mouse/keyboard interaction.
+- `src/cli/` (`mod.rs`) owns CLI argument parsing, configuration loading, signal handling, engine lifecycle wiring, and TUI or headless dispatch. `src/main.rs` stays a thin entry point delegating to `routeopt::cli::run()`.
+- OS-specific APIs stay isolated behind the traits in `src/platform/mod.rs` (`ConnectionMonitor`, `RouteBlocker`, `ProcessHelper`), with `windows.rs`, `macos.rs`, and `unsupported.rs` cleanly separated so Linux CI and Docker builds succeed without OS-specific crates.
+- Keep the binary target-agnostic: do not hardcode any application name in `AppConfig::default()` or runtime defaults (`targets` defaults to empty; users supply targets via `--target` or the Settings UI).
 
 ## Runtime Safety Invariants
 
 - Run strictly in the foreground. Do not install background daemons, launch agents, Windows services, or auto-startup entries.
 - Closing the terminal or receiving termination signals (`SIGINT`, `SIGTERM`, `SIGHUP`, Windows console close events) must exit the process promptly and release every firewall rule created by the session.
 - Every `RouteBlocker` implementation must clean up its dynamic session or firewall anchor both in `shutdown()` and in `Drop`.
-- Windows uses dynamic WFP sessions scoped to the target executable when known (`subnet_quarantine` defaults to `true`). macOS uses a dedicated `pf` anchor (`subnet_quarantine` defaults to `false` to avoid collateral blocking across unrelated apps).
+- Blocked nodes, quarantined subnets, and cooldowns are strictly session-ephemeral in memory. Closing or exiting clears every firewall rule and never persists or re-applies blocked nodes across sessions (`config.json` persists user configuration only; there is no `state.json` block carryover).
+- Windows uses dynamic WFP sessions scoped per target executable when known (`subnet_quarantine` defaults to `true`). macOS uses a dedicated `pf` anchor (`subnet_quarantine` defaults to `false` to avoid collateral blocking across unrelated apps).
 
 ## Build, Verification, and Release Conventions
 
@@ -24,8 +27,8 @@ This repository implements `douyin-route-optimizer` (library crate `douyin_route
 
 ```bash
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all
+cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo test --locked --all
 cargo build --locked
 cargo package --locked --allow-dirty
 pre-commit run -a

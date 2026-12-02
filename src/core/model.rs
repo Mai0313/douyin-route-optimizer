@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::config::AppConfig;
+use crate::core::config::AppConfig;
 
 /// IP address family.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -15,9 +15,10 @@ pub enum IpFamily {
 }
 
 impl IpFamily {
-    /// Returns the address family of an [`IpAddr`].
+    /// Returns the canonical address family of an [`IpAddr`], classifying
+    /// IPv4-mapped IPv6 addresses as [`IpFamily::V4`].
     pub fn from_ip(ip: IpAddr) -> Self {
-        match ip {
+        match ip.to_canonical() {
             IpAddr::V4(_) => Self::V4,
             IpAddr::V6(_) => Self::V6,
         }
@@ -74,6 +75,26 @@ impl ProbeMetrics {
     }
 }
 
+/// Discovered runtime metadata for a configured target application.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TargetInfo {
+    pub name: String,
+    pub pids: Vec<u32>,
+    pub executable: Option<PathBuf>,
+}
+
+/// Active outbound TCP connection owned by a target process.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ActiveConnection {
+    pub target_name: String,
+    pub pid: u32,
+    pub app_path: Option<PathBuf>,
+    pub local_port: u16,
+    pub remote_ip: IpAddr,
+    pub remote_port: u16,
+    pub is_ipv6: bool,
+}
+
 /// Tracked state of a remote CDN endpoint.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NodeRecord {
@@ -81,6 +102,8 @@ pub struct NodeRecord {
     pub family: IpFamily,
     pub subnet: String,
     pub port: u16,
+    pub target_name: String,
+    pub app_path: Option<PathBuf>,
     pub status: NodeStatus,
     pub metrics: Option<ProbeMetrics>,
     pub consecutive_bad: u32,
@@ -98,21 +121,14 @@ pub struct NodeRecord {
 pub struct SubnetRecord {
     pub prefix: String,
     pub family: IpFamily,
+    pub port: u16,
+    pub target_name: String,
+    pub app_path: Option<PathBuf>,
     pub bad_node_count: usize,
     pub quarantined: bool,
     pub quarantined_at: Option<DateTime<Utc>>,
     pub quarantined_until: Option<DateTime<Utc>>,
     pub reason: Option<String>,
-}
-
-/// Active outbound TCP connection owned by a target process.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct ActiveConnection {
-    pub pid: u32,
-    pub local_port: u16,
-    pub remote_ip: IpAddr,
-    pub remote_port: u16,
-    pub is_ipv6: bool,
 }
 
 /// Runtime platform and firewall backend metadata exposed to frontends.
@@ -123,7 +139,6 @@ pub struct PlatformInfo {
     pub is_elevated: bool,
     pub per_app_blocking: bool,
     pub supports_ipv6: bool,
-    pub target_process: String,
 }
 
 /// Severity of an [`EngineEvent`].
@@ -135,9 +150,10 @@ pub enum EventLevel {
     Action,
 }
 
-/// Timestamped engine log entry surfaced to frontends.
+/// Timestamped engine log entry surfaced to frontends with a monotonic event ID.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EngineEvent {
+    pub id: u64,
     pub timestamp: DateTime<Utc>,
     pub level: EventLevel,
     pub message: String,
@@ -151,8 +167,7 @@ pub struct EngineSnapshot {
     pub dry_run: bool,
     pub platform: PlatformInfo,
     pub config: AppConfig,
-    pub douyin_pids: Vec<u32>,
-    pub douyin_path: Option<PathBuf>,
+    pub targets: Vec<TargetInfo>,
     pub nodes: Vec<NodeRecord>,
     pub subnets: Vec<SubnetRecord>,
     pub active_block_count: usize,
@@ -165,18 +180,27 @@ pub enum EngineCommand {
     PauseAutoBlock,
     ResumeAutoBlock,
     ToggleAutoBlock,
+    ManualBlockNode(IpAddr),
     UnblockNode(IpAddr),
+    ReprobeNode(IpAddr),
+    QuarantineSubnet(String),
     UnblockSubnet(String),
     ClearAll,
     AdjustMaxLatency(f64),
+    AdjustMaxJitter(f64),
+    SetCooldownMinutes(u64),
     ToggleIpv6,
     ToggleSubnetQuarantine,
+    ToggleRestartNetworkService,
+    AddTarget(String),
+    RemoveTarget(String),
+    SetPorts(Vec<u16>),
     Shutdown,
 }
 
 /// Returns `true` when `ip` is a globally routable public IPv4 or IPv6 address.
 pub fn is_public_ip(ip: IpAddr) -> bool {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(v4) => is_public_ipv4(v4),
         IpAddr::V6(v6) => is_public_ipv6(v6),
     }
@@ -220,10 +244,6 @@ fn is_public_ipv4(v4: Ipv4Addr) -> bool {
 }
 
 fn is_public_ipv6(v6: Ipv6Addr) -> bool {
-    if let Some(v4) = v6.to_ipv4_mapped() {
-        return is_public_ipv4(v4);
-    }
-
     if v6.is_unspecified() || v6.is_loopback() || v6.is_multicast() {
         return false;
     }
@@ -245,9 +265,10 @@ fn is_public_ipv6(v6: Ipv6Addr) -> bool {
     (segments[0] & 0xe000) == 0x2000
 }
 
-/// Returns the canonical subnet CIDR prefix for `ip`: `/24` for IPv4 and `/48` for IPv6.
+/// Returns the canonical subnet CIDR prefix for `ip`: `/24` for IPv4 (including
+/// IPv4-mapped IPv6 addresses) and `/48` for IPv6.
 pub fn subnet_prefix(ip: IpAddr) -> String {
-    match ip {
+    match ip.to_canonical() {
         IpAddr::V4(v4) => {
             let [a, b, c, _] = v4.octets();
             format!("{a}.{b}.{c}.0/24")
@@ -279,6 +300,26 @@ pub fn parse_subnet_prefix(prefix: &str) -> Option<(IpAddr, u8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod ip_family {
+        use super::*;
+
+        #[test]
+        fn classifies_canonical_address_families() {
+            assert_eq!(
+                IpFamily::from_ip("110.242.68.66".parse().unwrap()),
+                IpFamily::V4
+            );
+            assert_eq!(
+                IpFamily::from_ip("::ffff:110.242.68.66".parse().unwrap()),
+                IpFamily::V4
+            );
+            assert_eq!(
+                IpFamily::from_ip("2408:8000:1234::1".parse().unwrap()),
+                IpFamily::V6
+            );
+        }
+    }
 
     mod is_public_ip {
         use super::*;
@@ -353,6 +394,14 @@ mod tests {
         }
 
         #[test]
+        fn canonicalizes_ipv4_mapped_ipv6_as_slash_24() {
+            assert_eq!(
+                subnet_prefix("::ffff:110.242.68.66".parse().unwrap()),
+                "110.242.68.0/24"
+            );
+        }
+
+        #[test]
         fn formats_ipv6_as_slash_48() {
             assert_eq!(
                 subnet_prefix("2408:8000:1234:abcd::55".parse().unwrap()),
@@ -381,6 +430,7 @@ mod tests {
             assert_eq!(parse_subnet_prefix("110.242.68.0/33"), None);
             assert_eq!(parse_subnet_prefix("2408:8000:1234::/129"), None);
             assert_eq!(parse_subnet_prefix("not-a-cidr"), None);
+            assert_eq!(parse_subnet_prefix("110.242.68.0/"), None);
         }
     }
 
