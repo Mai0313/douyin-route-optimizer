@@ -1,6 +1,6 @@
 {
   "name": "routeopt",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Cross-platform CDN route optimizer with a mouse-driven TUI and dynamic OS firewall blocking",
   "author": "Wei Lee <mai@mai0313.com>",
   "license": "MIT",
